@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
   <meta name="theme-color" content="#171717" />
-  <title>室後菸｜店務管理 V1.2 Beta</title>
+  <title>室後菸｜店務管理 V1.2.1</title>
   <link rel="manifest" href="manifest.json">
   <style>
     :root{
@@ -42,6 +42,8 @@
     .form-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
     label{display:block;color:var(--muted);font-size:13px;margin-bottom:6px}
     input,select,textarea{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#101010;color:var(--text);font-size:16px}
+    input.field-error,select.field-error,textarea.field-error{border-color:var(--danger);box-shadow:0 0 0 2px rgba(221,127,127,.18)}
+    .field-message{display:none;color:#ffadad;font-size:12px;margin-top:5px}.field-message.show{display:block}
     textarea{min-height:80px}
     .btn{background:var(--gold);color:#171717;border:0;border-radius:10px;padding:12px 16px;font-weight:800;cursor:pointer}
     .btn.secondary{background:var(--panel2);color:var(--text)}
@@ -77,13 +79,14 @@
     .header-actions{display:flex;align-items:center;gap:8px}.user-chip{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:999px;padding:7px 10px;background:var(--panel2);font-size:12px}.user-role{color:var(--muted)}
     .role-note{display:inline-flex;padding:4px 8px;border-radius:999px;background:#302816;color:#ead7ae;font-size:12px}.permission-hidden{display:none!important}
     .user-table td:first-child,.audit-table td:first-child{text-align:left}
+    .report-meta{color:var(--muted);font-size:13px;margin:8px 0 12px}.category-layout{display:grid;grid-template-columns:minmax(260px,.8fr) minmax(360px,1.2fr);gap:12px;margin-top:14px}.category-table button{background:none;border:0;color:var(--gold);font:inherit;cursor:pointer;text-decoration:underline}.audit-detail{max-width:460px;white-space:pre-wrap;text-align:left;word-break:break-word}.btn:disabled{opacity:.55;cursor:not-allowed}
     @media(max-width:760px){
       .grid{grid-template-columns:repeat(2,1fr)}
       .form-grid{grid-template-columns:1fr}
       main{padding:12px}
       .fixed-cards{grid-template-columns:1fr}
       .list-tools{grid-template-columns:1fr}
-      header{padding:10px 12px}.header-title .sub{display:none}.sync-pill{padding:7px 10px}.sync-label{font-size:12px}.user-chip .user-role{display:none}.header-actions{gap:5px}
+      header{padding:10px 12px;align-items:flex-start;flex-wrap:wrap}.header-title{flex:1 1 180px}.header-title .sub{display:none}.header-actions{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px}.user-chip{min-width:0;border-radius:14px;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px}.user-chip>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.user-chip .user-role{display:none}.user-chip .btn{padding:7px 9px!important;font-size:12px}.sync-pill{padding:7px 10px}.sync-label{font-size:12px}.sync-panel{position:fixed;left:12px;right:12px;top:84px;width:auto}.category-layout{grid-template-columns:1fr}
     }
   </style>
 </head>
@@ -91,18 +94,19 @@
 <div class="login-screen" id="loginScreen">
   <div class="login-card">
     <div class="brand">室後菸｜店務管理</div>
-    <h1>登入 V1.2 Beta</h1>
+    <h1>登入 V1.2.1</h1>
     <p class="notice">請使用自己的帳號登入。重要操作會留下使用者紀錄。</p>
     <div style="margin-top:18px"><label>帳號</label><input id="loginUsername" autocomplete="username" autocapitalize="none"></div>
     <div style="margin-top:12px"><label>密碼</label><input id="loginPassword" type="password" autocomplete="current-password"></div>
     <button class="btn" id="loginButton" style="width:100%;margin-top:18px">登入</button>
+    <p class="notice" style="margin:12px 0 0">忘記密碼請聯絡系統管理員，由「資料 → 使用者與角色」設定臨時密碼；下次登入時系統會要求本人改密碼。</p>
     <div class="login-error" id="loginError"></div>
   </div>
 </div>
 <header>
   <div class="header-title">
     <h1>室後菸｜店務管理</h1>
-    <div class="sub">V1.2 Beta｜個人帳號、角色權限與操作紀錄測試版。</div>
+    <div class="sub">V1.2.1｜穩定性、報表統計與帳號安全修正版。</div>
   </div>
   <div class="header-actions"><div class="user-chip"><span id="currentUserName">—</span><span class="user-role" id="currentUserRole">—</span><button class="btn secondary" id="changePasswordButton" style="padding:6px 9px">改密碼</button><button class="btn secondary" id="logoutButton" style="padding:6px 9px">登出</button></div><div class="sync-control" id="syncControl">
     <button class="sync-pill" id="syncPill" data-state="syncing" type="button" aria-expanded="false" aria-controls="syncPanel">
@@ -115,8 +119,10 @@
         <dt>目前狀態</dt><dd id="syncDetailState">準備中</dd>
         <dt>網路</dt><dd id="syncDetailNetwork">檢查中</dd>
         <dt>待同步</dt><dd id="syncDetailPending">0 筆變更</dd>
+        <dt>本機資料</dt><dd id="syncDetailLocal">0 筆</dd>
+        <dt>雲端資料</dt><dd id="syncDetailCloud">尚未讀取</dd>
         <dt>最後成功</dt><dd id="syncDetailTime">尚無</dd>
-        <dt>版本</dt><dd>V1.2 Beta</dd>
+        <dt>版本</dt><dd>V1.2.1</dd>
       </dl>
       <div class="sync-error" id="syncDetailError" hidden></div>
       <div class="actions"><button class="btn secondary" id="syncClose" type="button">關閉</button><button class="btn" id="syncRetry" type="button">立即同步</button></div>
@@ -132,6 +138,18 @@
     <div style="margin-top:12px"><label>再次輸入新密碼</label><input id="confirmOwnPasswordInput" type="password" autocomplete="new-password"></div>
     <div id="passwordActionStatus" class="login-error"></div>
     <div class="actions"><button class="btn secondary" id="cancelPasswordButton">取消</button><button class="btn" id="savePasswordButton">儲存新密碼</button></div>
+  </div>
+</div>
+<div class="account-dialog" id="resetPasswordDialog" role="dialog" aria-modal="true" aria-labelledby="resetPasswordTitle">
+  <div class="account-card">
+    <h2 id="resetPasswordTitle">重設使用者密碼</h2>
+    <p class="notice">設定至少 8 碼的臨時密碼。該帳號所有舊登入會失效，下次登入後必須修改密碼。</p>
+    <input id="resetPasswordUsername" type="hidden">
+    <div><label>帳號</label><input id="resetPasswordDisplay" disabled></div>
+    <div style="margin-top:12px"><label>臨時密碼</label><input id="resetPasswordValue" type="password" autocomplete="new-password"></div>
+    <div style="margin-top:12px"><label>再次輸入臨時密碼</label><input id="resetPasswordConfirm" type="password" autocomplete="new-password"></div>
+    <div id="resetPasswordStatus" class="login-error"></div>
+    <div class="actions"><button class="btn secondary" id="cancelResetPassword">取消</button><button class="btn" id="confirmResetPassword">重設密碼</button></div>
   </div>
 </div>
 <nav id="nav">
@@ -281,8 +299,11 @@
       <h2 style="margin:0">月報表</h2>
       <button class="btn secondary" onclick="exportReportCSV('monthly')">匯出 CSV</button>
       <button class="btn" onclick="exportReportExcel('monthly')">匯出 Excel</button>
+      <button class="btn secondary" onclick="printReport('monthly')">列印／PDF</button>
     </div>
+    <div id="monthlyReportMeta" class="report-meta"></div>
     <div class="scroll"><table id="monthlyTable"></table></div>
+    <div class="category-layout"><div><label>查看月份支出分類</label><select id="monthlyCategoryPeriod"></select><div class="scroll"><table id="monthlyCategoryTable" class="category-table"></table></div></div><div><h3>分類原始明細</h3><div class="scroll"><table id="monthlyCategoryDetails"></table></div></div></div>
   </div>
 </section>
 
@@ -292,8 +313,11 @@
       <h2 style="margin:0">季報表</h2>
       <button class="btn secondary" onclick="exportReportCSV('quarterly')">匯出 CSV</button>
       <button class="btn" onclick="exportReportExcel('quarterly')">匯出 Excel</button>
+      <button class="btn secondary" onclick="printReport('quarterly')">列印／PDF</button>
     </div>
+    <div id="quarterlyReportMeta" class="report-meta"></div>
     <div class="scroll"><table id="quarterlyTable"></table></div>
+    <div class="category-layout"><div><label>查看季度支出分類</label><select id="quarterlyCategoryPeriod"></select><div class="scroll"><table id="quarterlyCategoryTable" class="category-table"></table></div></div><div><h3>分類原始明細</h3><div class="scroll"><table id="quarterlyCategoryDetails"></table></div></div></div>
   </div>
 </section>
 
@@ -303,8 +327,11 @@
       <h2 style="margin:0">年度報表</h2>
       <button class="btn secondary" onclick="exportReportCSV('yearly')">匯出 CSV</button>
       <button class="btn" onclick="exportReportExcel('yearly')">匯出 Excel</button>
+      <button class="btn secondary" onclick="printReport('yearly')">列印／PDF</button>
     </div>
+    <div id="yearlyReportMeta" class="report-meta"></div>
     <div class="scroll"><table id="yearlyTable"></table></div>
+    <div class="category-layout"><div><label>查看年度支出分類</label><select id="yearlyCategoryPeriod"></select><div class="scroll"><table id="yearlyCategoryTable" class="category-table"></table></div></div><div><h3>分類原始明細</h3><div class="scroll"><table id="yearlyCategoryDetails"></table></div></div></div>
   </div>
 </section>
 
@@ -367,8 +394,11 @@
 
   <div class="card audit-visible" style="margin-top:12px" id="auditCard">
     <h2>最近操作紀錄</h2>
+    <div class="list-tools"><div><label>搜尋使用者、動作或內容</label><input id="auditSearch" type="search" placeholder="輸入關鍵字"></div><div><label>操作類型</label><select id="auditActionFilter"><option value="">全部操作</option><option>新增</option><option>修改</option><option>刪除</option><option>登入成功</option><option>登入失敗</option><option>重設密碼</option><option>修改自己的密碼</option><option>修改使用者角色</option></select></div><div class="compact"><label>每頁顯示</label><select id="auditPageSize"><option>10</option><option selected>25</option><option>50</option></select></div></div>
+    <div id="auditSummary" class="list-summary"></div>
     <div class="actions"><button class="btn secondary" id="refreshAuditButton">重新整理操作紀錄</button></div>
     <div class="scroll"><table id="auditTable" class="audit-table"></table></div>
+    <div id="auditPager" class="pager"></div>
   </div>
 
   <div class="card" style="margin-top:12px">
@@ -389,8 +419,8 @@ const STORE_KEY='shihouyan_cloud_cache_v1';
 const OLD_STORE_KEY='shihouyan_store_v4_1';
 const SYNC_META_KEY='shihouyan_sync_meta_v1_1_2';
 const AUTH_KEY='shihouyan_auth_v1_2';
-const APP_VERSION='V1.2 Beta';
-const listView={daily:{page:1,size:25},distributions:{page:1,size:25},adjustments:{page:1,size:25}};
+const APP_VERSION='V1.2.1';
+const listView={daily:{page:1,size:25},distributions:{page:1,size:25},adjustments:{page:1,size:25},audit:{page:1,size:25,pages:1,total:0}};
 const DEFAULT_STATE={daily:[],fixed:[],bankOpeningBalance:0,bankOpeningDate:today(),bankUpdatedAt:'',distributions:[],adjustments:[],deleted:{daily:[],fixed:[],distributions:[],adjustments:[]},settingsUpdatedAt:'',storeSettings:{storeName:'室後菸',openingDate:'2026-04-01',shareholderRate:90,reserveRate:10,businessHours:'21:00–03:00'}};
 const CLOUD_CONFIG=window.SHISHOUYAN_CONFIG||{};
 let auth=loadAuth();
@@ -413,8 +443,8 @@ let syncMeta=loadSyncMeta();
 
 function loadSyncMeta(){
   try{
-    return Object.assign({pending:0,lastSyncedAt:'',lastError:'',revision:0,pendingOwner:''},JSON.parse(localStorage.getItem(SYNC_META_KEY)||'{}'));
-  }catch{return {pending:0,lastSyncedAt:'',lastError:'',revision:0,pendingOwner:''}}
+    return Object.assign({pending:0,lastSyncedAt:'',lastError:'',revision:0,pendingOwner:'',cloudCount:null},JSON.parse(localStorage.getItem(SYNC_META_KEY)||'{}'));
+  }catch{return {pending:0,lastSyncedAt:'',lastError:'',revision:0,pendingOwner:'',cloudCount:null}}
 }
 
 function persistSyncMeta(){localStorage.setItem(SYNC_META_KEY,JSON.stringify(syncMeta))}
@@ -434,6 +464,8 @@ function updateSyncUI(status,message,error=''){
   if(document.getElementById('syncDetailState')) syncDetailState.textContent=message||labels[status]||'—';
   if(document.getElementById('syncDetailNetwork')) syncDetailNetwork.textContent=navigator.onLine?'線上':'離線';
   if(document.getElementById('syncDetailPending')) syncDetailPending.textContent=`${syncMeta.pending||0} 筆變更`;
+  if(document.getElementById('syncDetailLocal')) syncDetailLocal.textContent=`${localRecordCount()} 筆`;
+  if(document.getElementById('syncDetailCloud')) syncDetailCloud.textContent=syncMeta.cloudCount===null?'尚未讀取':`${syncMeta.cloudCount} 筆`;
   if(document.getElementById('syncDetailTime')) syncDetailTime.textContent=formatSyncTime(syncMeta.lastSyncedAt);
   if(document.getElementById('syncDetailError')){
     syncDetailError.hidden=!error;
@@ -441,6 +473,8 @@ function updateSyncUI(status,message,error=''){
   }
   setCloudStatus(message||labels[status],status==='error');
 }
+
+function localRecordCount(){return ['daily','fixed','distributions','adjustments'].reduce((sum,key)=>sum+(state[key]||[]).length,0)}
 
 function markPending(){
   syncMeta.pending=(syncMeta.pending||0)+1;
@@ -519,7 +553,7 @@ function clearAuth(preservePending=false){
   if(!preservePending||(syncMeta.pending||0)===0){
     localStorage.removeItem(STORE_KEY);localStorage.removeItem(SYNC_META_KEY);
     state=normalizeState(JSON.parse(JSON.stringify(DEFAULT_STATE)));
-    syncMeta={pending:0,lastSyncedAt:'',lastError:'',revision:0,pendingOwner:''};
+    syncMeta={pending:0,lastSyncedAt:'',lastError:'',revision:0,pendingOwner:'',cloudCount:null};
   }else{
     persistSyncMeta();
   }
@@ -538,6 +572,7 @@ function applyAuthUI(){
   document.querySelectorAll('.admin-only').forEach(n=>n.classList.toggle('permission-hidden',auth.user.role!=='admin'));
   document.querySelectorAll('.audit-visible').forEach(n=>n.classList.toggle('permission-hidden',!hasPermission('audit')));
   applyWritePermissions();
+  if(auth.user.mustChangePassword) setTimeout(()=>openPasswordDialog(true),0);
 }
 function applyWritePermissions(){
   const role=currentUser().role,canManage=['admin','operator'].includes(role),canDaily=['admin','operator','employee'].includes(role);
@@ -558,8 +593,8 @@ function renderUsers(users){
   usersTable.innerHTML=`<tr><th>帳號</th><th>名稱</th><th>角色</th><th>狀態</th><th>操作</th></tr>`+(users.length?users.map(u=>{
     const isCurrent=u.username===currentUser().username;
     const roleControl=isCurrent?`${esc(roleLabel(u.role))}<br><small>目前登入帳號不可改</small>`:`<div class="user-role-editor"><select id="role-${esc(u.username)}">${roleOptions(u.role)}</select><button class="btn secondary" onclick="changeUserRole('${esc(u.username)}')">儲存角色</button></div>`;
-    const statusControl=isCurrent?'目前帳號':`<button class="btn secondary" onclick="toggleUserAccount('${esc(u.username)}',${!u.enabled})">${u.enabled?'停用':'啟用'}</button>`;
-    return `<tr><td>${esc(u.username)}</td><td>${esc(u.displayName)}</td><td>${roleControl}</td><td>${u.enabled?'啟用':'停用'}</td><td>${statusControl}</td></tr>`;
+    const statusControl=isCurrent?'目前帳號':`<button class="btn secondary" onclick="toggleUserAccount('${esc(u.username)}',${!u.enabled})">${u.enabled?'停用':'啟用'}</button> <button class="btn secondary" onclick="openResetPassword('${esc(u.username)}')">重設密碼</button>`;
+    return `<tr><td>${esc(u.username)}</td><td>${esc(u.displayName)}</td><td>${roleControl}</td><td>${u.enabled?'啟用':'停用'}${u.mustChangePassword?'<br><span class="role-note">待修改密碼</span>':''}</td><td>${statusControl}</td></tr>`;
   }).join(''):`<tr><td colspan="5" class="notice">尚無使用者</td></tr>`);
 }
 window.toggleUserAccount=async(username,enabled)=>{if(!confirm(`確定要${enabled?'啟用':'停用'} ${username}？`))return;try{userActionStatus.textContent='處理中…';await submitOperation('toggleUser',{username,enabled:String(enabled)});userActionStatus.textContent='已完成';await loadUsers()}catch(e){userActionStatus.textContent='錯誤：'+e.message}};
@@ -569,7 +604,30 @@ window.changeUserRole=async username=>{
   try{userActionStatus.textContent='正在更新角色…';await submitOperation('updateUserRole',{username,role});userActionStatus.textContent='角色已更新，該使用者需重新登入';await loadUsers();await loadAudit()}
   catch(e){userActionStatus.textContent='錯誤：'+e.message}
 };
-async function loadAudit(){if(!hasPermission('audit'))return;const result=await jsonpRequest({action:'audit',session:auth.session,limit:'100'});const logs=result.logs||[];auditTable.innerHTML=`<tr><th>時間</th><th>使用者</th><th>角色</th><th>動作</th><th>內容</th></tr>`+(logs.length?logs.map(x=>`<tr><td>${esc(String(x['時間']||'').replace('T',' ').slice(0,19))}</td><td>${esc(x['顯示名稱']||x.username)}</td><td>${esc(roleLabel(x.role))}</td><td>${esc(x['動作'])}</td><td>${esc(x['資料類型'])} ${esc(x['內容'])}</td></tr>`).join(''):`<tr><td colspan="5" class="notice">尚無操作紀錄</td></tr>`)}
+window.openResetPassword=username=>{
+  resetPasswordUsername.value=username;resetPasswordDisplay.value=username;resetPasswordValue.value='';resetPasswordConfirm.value='';resetPasswordStatus.textContent='';resetPasswordDialog.classList.add('open');resetPasswordValue.focus();
+};
+cancelResetPassword.onclick=()=>resetPasswordDialog.classList.remove('open');
+confirmResetPassword.onclick=async()=>{
+  const username=resetPasswordUsername.value,password=resetPasswordValue.value;
+  if(password.length<8){resetPasswordStatus.textContent='臨時密碼至少 8 碼';return}
+  if(password!==resetPasswordConfirm.value){resetPasswordStatus.textContent='兩次輸入的臨時密碼不一致';return}
+  confirmResetPassword.disabled=true;resetPasswordStatus.textContent='正在重設…';
+  try{const newSalt=crypto.randomUUID().replaceAll('-',''),newHash=await sha256(password+newSalt);await submitOperation('resetPassword',{username,newSalt,newHash});resetPasswordStatus.textContent='重設完成，該使用者下次登入必須修改密碼';await loadUsers();setTimeout(()=>resetPasswordDialog.classList.remove('open'),900)}
+  catch(e){resetPasswordStatus.textContent='錯誤：'+e.message}
+  finally{confirmResetPassword.disabled=false}
+};
+async function loadAudit(){
+  if(!hasPermission('audit'))return;
+  const view=listView.audit,result=await jsonpRequest({action:'audit',session:auth.session,page:view.page,pageSize:view.size,query:(el('auditSearch')?.value||'').trim(),actionFilter:el('auditActionFilter')?.value||''});
+  view.page=result.page||1;view.pages=result.pages||1;view.total=result.total||0;
+  const logs=result.logs||[];
+  auditTable.innerHTML=`<tr><th>時間</th><th>使用者</th><th>角色</th><th>動作</th><th>內容</th></tr>`+(logs.length?logs.map(x=>`<tr><td>${esc(String(x['時間']||'').replace('T',' ').slice(0,19))}</td><td>${esc(x['顯示名稱']||x.username)}</td><td>${esc(roleLabel(x.role))}</td><td>${esc(x['動作'])}</td><td class="audit-detail"><b>${esc(x['資料類型'])}</b><br>${esc(x['內容'])}</td></tr>`).join(''):`<tr><td colspan="5" class="notice">尚無符合條件的操作紀錄</td></tr>`);
+  auditSummary.textContent=`共 ${view.total} 筆操作紀錄`;
+  const from=view.total?(view.page-1)*view.size+1:0,to=Math.min(view.page*view.size,view.total);
+  auditPager.innerHTML=`<span class="pager-info">第 ${view.page}／${view.pages} 頁・顯示 ${from}–${to} 筆・共 ${view.total} 筆</span><span class="pager-actions"><button class="btn secondary" ${view.page<=1?'disabled':''} onclick="changeAuditPage(-1)">上一頁</button><button class="btn secondary" ${view.page>=view.pages?'disabled':''} onclick="changeAuditPage(1)">下一頁</button></span>`;
+}
+window.changeAuditPage=delta=>{listView.audit.page=Math.max(1,listView.audit.page+delta);loadAudit().catch(e=>alert(e.message))};
 
 function cloudReady(){
   return Boolean(CLOUD_CONFIG.scriptUrl && !CLOUD_CONFIG.scriptUrl.includes('請貼上') && auth.session);
@@ -588,33 +646,20 @@ function save(){
 }
 
 function submitCloudForm(payload){
-  return new Promise((resolve,reject)=>{
-    const iframe=document.createElement('iframe');
-    iframe.name='cloudSaveFrame_'+Date.now();
-    iframe.style.display='none';
-    const form=document.createElement('form');
-    form.method='POST';
-    form.action=CLOUD_CONFIG.scriptUrl;
-    form.target=iframe.name;
-    form.style.display='none';
-    Object.entries(payload).forEach(([key,value])=>{
-      const input=document.createElement('input');
-      input.type='hidden'; input.name=key; input.value=value;
-      form.appendChild(input);
-    });
-    let finished=false;
-    const cleanup=()=>{
-      if(finished) return;
-      finished=true;
-      setTimeout(()=>{form.remove();iframe.remove()},100);
-      resolve();
-    };
-    iframe.onload=cleanup;
-    document.body.appendChild(iframe);
-    document.body.appendChild(form);
-    form.submit();
-    setTimeout(cleanup,5000);
-  });
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),30000);
+  return fetch(CLOUD_CONFIG.scriptUrl,{
+    method:'POST',
+    mode:'no-cors',
+    body:new URLSearchParams(Object.entries(payload).map(([key,value])=>[key,String(value)])),
+    signal:controller.signal,
+    cache:'no-store',
+    credentials:'omit',
+    redirect:'follow'
+  }).catch(error=>{
+    if(error&&error.name==='AbortError') throw new Error('Google Apps Script 寫入逾時');
+    throw new Error('無法送出 Google Apps Script 寫入請求');
+  }).finally(()=>clearTimeout(timer));
 }
 
 async function saveCloudState(){
@@ -678,6 +723,7 @@ function cloudContainsSnapshot(remote,snapshot){
 }
 
 function applyConfirmedCloudState(remote,sentRevision){
+  syncMeta.cloudCount=['daily','fixed','distributions','adjustments'].reduce((sum,key)=>sum+((remote&&remote[key])||[]).length,0);
   if((syncMeta.revision||0)===sentRevision){
     state=normalizeState(remote||{});
     localStorage.setItem(STORE_KEY,JSON.stringify(state));
@@ -711,6 +757,7 @@ function loadCloudState(showAlert=true,options={}){
     delete window[callback];
     script.remove();
     if(response&&response.ok){
+      syncMeta.cloudCount=['daily','fixed','distributions','adjustments'].reduce((sum,key)=>sum+(((response.state||{})[key])||[]).length,0);
       if(response.user){auth.user=response.user;persistAuth();applyAuthUI()}
       if(options.verifySnapshot){
         resolve(Object.assign({},response,{confirmed:cloudContainsSnapshot(normalizeState(response.state||{}),options.verifySnapshot)}));
@@ -755,7 +802,16 @@ function finiteNumber(v){const n=typeof v==='string'?Number(v.replace(/,/g,'')):
 function money(v){return new Intl.NumberFormat('zh-TW',{style:'currency',currency:'TWD',minimumFractionDigits:0,maximumFractionDigits:0}).format(finiteNumber(v))}
 const recentSubmission=new Map();
 function isRapidDuplicate(type,signature){const now=Date.now(),previous=recentSubmission.get(type);recentSubmission.set(type,{signature,time:now});return Boolean(previous&&previous.signature===signature&&now-previous.time<1500)}
-function today(){return new Date().toISOString().slice(0,10)}
+function today(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
+function clearFieldErrors(ids){ids.forEach(id=>el(id)?.classList.remove('field-error'))}
+function fieldError(id,message){const node=el(id);if(node){node.classList.add('field-error');node.focus()}alert(message);return false}
+function confirmDateWarning(date){
+  const opening=(state.storeSettings&&state.storeSettings.openingDate)||'2026-04-01',messages=[];
+  if(date<opening)messages.push(`日期早於開幕日 ${opening}`);
+  if(date>today())messages.push('日期晚於今天');
+  const days=Math.floor((new Date(today()+'T00:00:00')-new Date(date+'T00:00:00'))/86400000);if(days>45)messages.push(`這是 ${days} 天前的補登資料`);
+  return !messages.length||confirm(`日期提醒：${messages.join('；')}。\n\n請確認日期是否正確，仍要繼續嗎？`);
+}
 function ym(date){return date.slice(0,7)}
 function y(date){return date.slice(0,4)}
 function quarterKey(date){const d=new Date(date+'T00:00:00'); return `${d.getFullYear()}-Q${Math.floor(d.getMonth()/3)+1}`}
@@ -945,17 +1001,49 @@ function renderFixed(){
 }
 function cycleText(c){return c==='monthly'?'每月':c==='quarterly'?'每季':'每年'}
 let reportCache={monthly:[],quarterly:[],yearly:[]};
+const EXPENSE_CATEGORIES=['員工製菸報酬','員工薪資','水煙耗材','水煙菸草進貨','酒水飲料','水電','設備','雜支','其他'];
+const categorySelection={monthly:'',quarterly:'',yearly:''};
+
+function periodRange(type,key){
+  if(type==='monthly'){const [yy,mm]=key.split('-').map(Number),last=new Date(yy,mm,0).getDate();return {start:`${key}-01`,end:`${key}-${String(last).padStart(2,'0')}`}}
+  if(type==='quarterly'){const [yy,qText]=key.split('-Q'),startMonth=(+qText-1)*3+1,endMonth=startMonth+2,last=new Date(+yy,endMonth,0).getDate();return {start:`${yy}-${String(startMonth).padStart(2,'0')}-01`,end:`${yy}-${String(endMonth).padStart(2,'0')}-${String(last).padStart(2,'0')}`}}
+  return {start:`${key}-01-01`,end:`${key}-12-31`};
+}
+function previousPeriod(type,key){
+  if(type==='monthly'){const d=new Date(key+'-01T00:00:00');d.setMonth(d.getMonth()-1);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`}
+  if(type==='quarterly'){let [yy,q]=key.split('-Q').map(Number);q--;if(q===0){yy--;q=4}return `${yy}-Q${q}`}
+  return String(+key-1);
+}
+function categoryRows(type,key){
+  const range=periodRange(type,key),previous=periodRange(type,previousPeriod(type,key));
+  const current=state.daily.filter(x=>x.date>=range.start&&x.date<=range.end&&(+x.expense||0)>0),prior=state.daily.filter(x=>x.date>=previous.start&&x.date<=previous.end&&(+x.expense||0)>0);
+  const categories=uniqueText(EXPENSE_CATEGORIES.concat(current.map(x=>x.category||'其他'))),total=current.reduce((sum,x)=>sum+(+x.expense||0),0);
+  return categories.map(category=>{const amount=current.filter(x=>(x.category||'其他')===category).reduce((s,x)=>s+(+x.expense||0),0),previousAmount=prior.filter(x=>(x.category||'其他')===category).reduce((s,x)=>s+(+x.expense||0),0);return {category,amount,share:total?amount/total*100:0,previousAmount,change:amount-previousAmount,changeRate:previousAmount?(amount-previousAmount)/previousAmount*100:null,range};}).filter(x=>x.amount||x.previousAmount);
+}
+function fillPeriodSelect(type,periods){
+  const node=el(`${type}CategoryPeriod`);if(!node)return;const current=node.value||periods[periods.length-1]||'';node.innerHTML=periods.map(p=>`<option value="${p}">${p}</option>`).join('');node.value=periods.includes(current)?current:(periods[periods.length-1]||'');
+}
+function renderCategoryPanel(type){
+  const key=el(`${type}CategoryPeriod`)?.value;if(!key)return;const rows=categoryRows(type,key),table=el(`${type}CategoryTable`),range=periodRange(type,key);
+  table.innerHTML=`<tr><th>支出分類</th><th>金額</th><th>占比</th><th>較上期</th></tr>`+(rows.length?rows.map(x=>`<tr><td><button onclick="showCategoryDetails('${type}','${esc(key)}','${esc(x.category)}')">${esc(x.category)}</button></td><td>${money(x.amount)}</td><td>${x.share.toFixed(1)}%</td><td class="${x.change<0?'positive':x.change>0?'negative':''}">${x.change>=0?'+':''}${money(x.change)}${x.changeRate===null?'（上期為 0）':`（${x.changeRate>=0?'+':''}${x.changeRate.toFixed(1)}%）`}</td></tr>`).join(''):`<tr><td colspan="4" class="notice">此期間沒有分類支出</td></tr>`);
+  el(`${type}ReportMeta`).textContent=`統計期間：${range.start}～${range.end}｜最後更新：${new Intl.DateTimeFormat('zh-TW',{dateStyle:'short',timeStyle:'medium'}).format(new Date())}`;
+  if(categorySelection[type])showCategoryDetails(type,key,categorySelection[type]);else el(`${type}CategoryDetails`).innerHTML='<tr><td class="notice">點選左側分類查看原始記帳明細</td></tr>';
+}
+window.showCategoryDetails=(type,key,category)=>{
+  categorySelection[type]=category;const range=periodRange(type,key),rows=state.daily.filter(x=>x.date>=range.start&&x.date<=range.end&&(x.category||'其他')===category&&(+x.expense||0)>0).sort((a,b)=>b.date.localeCompare(a.date));
+  el(`${type}CategoryDetails`).innerHTML=`<tr><th>日期</th><th>分類</th><th>支出</th><th>建立者</th><th>備註</th></tr>`+(rows.length?rows.map(x=>`<tr><td>${x.date}</td><td>${esc(category)}</td><td>${money(x.expense)}</td><td>${esc(x.createdBy||'—')}</td><td>${esc(x.note||'')}</td></tr>`).join(''):`<tr><td colspan="5" class="notice">沒有原始明細</td></tr>`);
+};
 
 function renderReports(){
   const ms=monthList(), mr=ms.map(monthReport);
-  reportCache.monthly = mr.map(r=>({
+  reportCache.monthly = mr.map(r=>Object.assign({
     "月份":r.month,
     "營收":r.income,
     "變動支出":r.variable,
     "固定支出":r.fixed,
     "總支出":r.total,
     "淨利":r.profit
-  }));
+  },Object.fromEntries(categoryRows('monthly',r.month).map(x=>[`分類-${x.category}`,x.amount]))));
 
   el('monthlyTable').innerHTML=`<tr><th>月份</th><th>營收</th><th>變動支出</th><th>固定支出</th><th>總支出</th><th>淨利</th></tr>`+
     mr.map(r=>`<tr><td>${r.month}</td><td>${money(r.income)}</td><td>${money(r.variable)}</td><td>${money(r.fixed)}</td><td>${money(r.total)}</td><td class="${r.profit>=0?'positive':'negative'}">${money(r.profit)}</td></tr>`).join('');
@@ -968,7 +1056,7 @@ function renderReports(){
     Object.keys(qmap[q]).forEach(k=>qmap[q][k]+=r[k]);
   });
 
-  reportCache.quarterly = Object.entries(qmap).map(([k,r])=>({
+  reportCache.quarterly = Object.entries(qmap).map(([k,r])=>Object.assign({
     "季度":k,
     "營收":r.income,
     "變動支出":r.variable,
@@ -977,7 +1065,7 @@ function renderReports(){
     "淨利":r.profit,
     "股東總分潤":Math.max(r.profit,0)*(shareholderRate()/100),
     "已發放股東分潤":state.distributions.filter(x=>x.type==="shareholder" && `${x.date.slice(0,4)}-Q${Math.floor((+x.date.slice(5,7)-1)/3)+1}`===k).reduce((a,x)=>a+(+x.amount||0),0)
-  }));
+  },Object.fromEntries(categoryRows('quarterly',k).map(x=>[`分類-${x.category}`,x.amount]))));
 
   el('quarterlyTable').innerHTML=`<tr><th>季度</th><th>營收</th><th>變動支出</th><th>固定支出</th><th>總支出</th><th>淨利</th><th>股東總分潤（${shareholderRate()}%）</th><th>已發放股東分潤</th></tr>`+
     Object.entries(qmap).map(([k,r])=>{
@@ -992,7 +1080,7 @@ function renderReports(){
     Object.keys(ymap[yy]).forEach(k=>ymap[yy][k]+=r[k]);
   });
 
-  reportCache.yearly = Object.entries(ymap).map(([k,r])=>({
+  reportCache.yearly = Object.entries(ymap).map(([k,r])=>Object.assign({
     "年度":k,
     "營收":r.income,
     "變動支出":r.variable,
@@ -1001,7 +1089,7 @@ function renderReports(){
     "淨利":r.profit,
     "股東總分潤":Math.max(r.profit,0)*(shareholderRate()/100),
     "已發放股東分潤":state.distributions.filter(x=>x.type==="shareholder" && x.date.slice(0,4)===k).reduce((a,x)=>a+(+x.amount||0),0)
-  }));
+  },Object.fromEntries(categoryRows('yearly',k).map(x=>[`分類-${x.category}`,x.amount]))));
 
   el('yearlyTable').innerHTML=`<tr><th>年度</th><th>營收</th><th>變動支出</th><th>固定支出</th><th>總支出</th><th>淨利</th><th>股東總分潤（${shareholderRate()}%）</th><th>已發放股東分潤</th></tr>`+
     Object.entries(ymap).map(([k,r])=>{
@@ -1009,6 +1097,7 @@ function renderReports(){
       const paid=state.distributions.filter(x=>x.type==='shareholder'&&x.date.slice(0,4)===k).reduce((a,x)=>a+(+x.amount||0),0);
       return `<tr><td>${k}</td><td>${money(r.income)}</td><td>${money(r.variable)}</td><td>${money(r.fixed)}</td><td>${money(r.total)}</td><td class="${r.profit>=0?'positive':'negative'}">${money(r.profit)}</td><td>${money(share)}</td><td>${money(paid)}</td></tr>`;
     }).join('');
+  const qPeriods=Object.keys(qmap),yPeriods=Object.keys(ymap);fillPeriodSelect('monthly',ms);fillPeriodSelect('quarterly',qPeriods);fillPeriodSelect('yearly',yPeriods);renderCategoryPanel('monthly');renderCategoryPanel('quarterly');renderCategoryPanel('yearly');
 }
 
 function downloadBlob(content, mime, filename){
@@ -1068,6 +1157,14 @@ window.exportReportExcel=(type)=>{
   downloadBlob('\uFEFF'+xml,'application/vnd.ms-excel',`室後菸_${names[type]}_${today()}.xls`);
 };
 
+window.printReport=type=>{
+  const names={monthly:'月報表',quarterly:'季報表',yearly:'年度報表'},mainTable=el(`${type}Table`),categoryTable=el(`${type}CategoryTable`),meta=el(`${type}ReportMeta`);
+  const win=window.open('','_blank','width=1000,height=760');
+  if(!win){alert('瀏覽器阻擋列印視窗，請允許彈出式視窗後重試');return}
+  win.document.write(`<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><title>${names[type]}</title><style>body{font-family:-apple-system,"Segoe UI","Noto Sans TC",sans-serif;padding:28px;color:#222}h1{margin:0 0 8px}p{color:#666}table{width:100%;border-collapse:collapse;margin:16px 0}th,td{border:1px solid #bbb;padding:8px;text-align:right}th:first-child,td:first-child{text-align:left}@page{size:A4 landscape;margin:12mm}</style></head><body><h1>室後菸 ${names[type]}</h1><p>${esc(meta?.textContent||'')}</p>${mainTable.outerHTML}<h2>支出分類統計</h2>${categoryTable.outerHTML}</body></html>`);
+  win.document.close();win.focus();setTimeout(()=>win.print(),250);
+};
+
 function esc(s=''){return String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]))}
 function renderStoreSettings(){
   const s=state.storeSettings||{};
@@ -1086,6 +1183,10 @@ function renderStoreSettings(){
 function renderAll(){const jobs=[renderDashboard,renderDaily,renderFixed,renderDistributions,renderBank,renderReports,renderStoreSettings]; jobs.forEach(fn=>{try{fn()}catch(e){console.error(fn.name,e)}})}
 function softDelete(collection,id){
   if(!canManageData()){alert('你的帳號沒有刪除權限');return}
+  const row=(state[collection]||[]).find(x=>x.id===id);if(!row)return;
+  const labels={daily:'每日記帳',fixed:'固定支出',distributions:'分潤發放',adjustments:'銀行調整'};
+  const detail=collection==='daily'?`${row.date}｜收入 ${money(row.income)}｜支出 ${money(row.expense)}｜${row.category||'無分類'}`:collection==='fixed'?`${row.name}｜${money(row.amount)}`:collection==='distributions'?`${row.date}｜${row.recipient}｜${money(row.amount)}`:`${row.date}｜${row.category}｜${money(row.amount)}`;
+  if(!confirm(`確定刪除這筆${labels[collection]}？\n\n${detail}\n\n系統會保留刪除人、時間及原始紀錄。`))return;
   state[collection]=state[collection].filter(x=>x.id!==id);
   if(!state.deleted[collection].includes(id)) state.deleted[collection].push(id);
   save();
@@ -1108,20 +1209,32 @@ function bindListControls(){
   configs.forEach(([id,key,,render])=>{const node=el(id);if(!node)return;node.addEventListener(id.includes('Search')?'input':'change',()=>{listView[key].page=1;if(id.endsWith('PageSize')) listView[key].size=+node.value||25;render()})});
 }
 bindListControls();
+['monthly','quarterly','yearly'].forEach(type=>el(`${type}CategoryPeriod`)?.addEventListener('change',()=>{categorySelection[type]='';renderCategoryPanel(type)}));
+let auditSearchTimer=null;
+el('auditSearch')?.addEventListener('input',()=>{clearTimeout(auditSearchTimer);auditSearchTimer=setTimeout(()=>{listView.audit.page=1;loadAudit().catch(()=>{})},300)});
+el('auditActionFilter')?.addEventListener('change',()=>{listView.audit.page=1;loadAudit().catch(()=>{})});
+el('auditPageSize')?.addEventListener('change',()=>{listView.audit.page=1;listView.audit.size=+el('auditPageSize').value||25;loadAudit().catch(()=>{})});
 el('dailyDate').value=today(); el('fixedStart').value=today(); el('distributionDate').value=today(); el('adjustmentDate').value=today(); el('bankOpeningDate').value=state.bankOpeningDate||today();
 
 el('addDaily').onclick=()=>{
+  clearFieldErrors(['dailyDate','dailyIncome','dailyExpense','dailyCategory']);
   const date=el('dailyDate').value, income=Number(el('dailyIncome').value||0), expense=Number(el('dailyExpense').value||0);
-  if(!date){alert('請選擇日期');return}
-  if(!Number.isFinite(income)||!Number.isFinite(expense)||income<0||expense<0){alert('收入與支出請輸入 0 以上的正確金額');return}
-  if(income===0 && expense===0){alert('收入或支出至少輸入一項');return}
-  if(expense>0 && !el('dailyCategory').value){alert('有支出金額時，請選擇支出項目');return}
+  if(!date)return fieldError('dailyDate','請選擇日期');
+  if(!Number.isFinite(income)||income<0)return fieldError('dailyIncome','收入請輸入 0 以上的正確金額');
+  if(!Number.isFinite(expense)||expense<0)return fieldError('dailyExpense','支出請輸入 0 以上的正確金額');
+  if(income===0 && expense===0)return fieldError('dailyIncome','收入或支出至少輸入一項');
+  if(expense>0 && !el('dailyCategory').value)return fieldError('dailyCategory','有支出金額時，請選擇支出項目');
+  if(!confirmDateWarning(date))return;
   const signature=[date,income,expense,el('dailyCategory').value.trim(),el('dailyNote').value.trim()].join('|');
-  if(isRapidDuplicate('daily',signature)){alert('偵測到短時間內重複送出相同記帳，本次未重複新增');return}
-  state.daily.push({id:(crypto.randomUUID?crypto.randomUUID():String(Date.now())),date,income,expense,category:el('dailyCategory').value.trim(),note:el('dailyNote').value.trim(),createdBy:currentUser().username,createdAt:new Date().toISOString()});
+  const exactDuplicate=state.daily.some(x=>[x.date,+x.income||0,+x.expense||0,(x.category||'').trim(),(x.note||'').trim()].join('|')===signature);
+  if((isRapidDuplicate('daily',signature)||exactDuplicate)&&!confirm('偵測到內容完全相同的記帳紀錄。\n\n可能是重複輸入，仍然要新增嗎？'))return;
+  const id=(crypto.randomUUID?crypto.randomUUID():String(Date.now()));
+  addDaily.disabled=true;addDaily.textContent='儲存中…';
+  state.daily.push({id,date,income,expense,category:el('dailyCategory').value.trim(),note:el('dailyNote').value.trim(),createdBy:currentUser().username,createdAt:new Date().toISOString()});
   el('dailyIncome').value='';el('dailyExpense').value='';el('dailyCategory').value='';el('dailyNote').value='';
   save();
-  const s=el('dailySaveStatus'); s.style.display='block'; s.textContent=`已儲存 ${date}：收入 ${money(income)}，支出 ${money(expense)}。下方明細已更新。`;
+  const s=el('dailySaveStatus'); s.style.display='block'; s.textContent=`已儲存 ${date}：收入 ${money(income)}，支出 ${money(expense)}｜紀錄編號 ${id.slice(0,8).toUpperCase()}。`;
+  setTimeout(()=>{addDaily.disabled=false;addDaily.textContent='儲存每日記帳'},700);
 }
 document.querySelectorAll('.fixed-template').forEach(btn=>btn.onclick=()=>{
   fixedName.value=btn.dataset.name;
@@ -1146,8 +1259,9 @@ addFixed.onclick=()=>{
 
 addDistribution.onclick=()=>{
   const date=distributionDate.value, amount=Number(distributionAmount.value||0),recipient=distributionRecipient.value.trim();
-  if(!date || amount<=0){alert('請填寫日期與正確的分潤金額');return}
+  if(!date || !Number.isFinite(amount) || amount<=0){alert('請填寫日期與正確的分潤金額');return}
   if(!recipient){alert('請填寫收款人或說明，才能正確統計已領金額');return}
+  if(!confirmDateWarning(date))return;
   if(isRapidDuplicate('distribution',[date,amount,distributionType.value,recipient,distributionNote.value.trim()].join('|'))){alert('偵測到短時間內重複送出相同分潤，本次未重複新增');return}
   state.distributions.push({
     id:crypto.randomUUID(),date,amount,type:distributionType.value,
@@ -1174,6 +1288,7 @@ addAdjustment.onclick=()=>{
   const date=adjustmentDate.value, amount=Number(adjustmentAmount.value),category=adjustmentCategory.value.trim();
   if(!date || !Number.isFinite(amount) || amount===0){alert('請填寫日期與非零調整金額');return}
   if(!category){alert('請填寫銀行調整項目');return}
+  if(!confirmDateWarning(date))return;
   if(isRapidDuplicate('adjustment',[date,amount,category,adjustmentNote.value.trim()].join('|'))){alert('偵測到短時間內重複送出相同銀行調整，本次未重複新增');return}
   state.adjustments.push({
     id:crypto.randomUUID(),date,amount,
@@ -1224,8 +1339,11 @@ logoutButton.onclick=async()=>{
   // 登出後工作階段會立即失效，因此不再以已失效的工作階段輪詢結果。
   try{if(auth.session)await submitCloudForm({action:'logout',session:auth.session})}catch{}finally{clearAuth()}
 };
-changePasswordButton.onclick=()=>{passwordActionStatus.textContent='';currentPasswordInput.value='';newOwnPasswordInput.value='';confirmOwnPasswordInput.value='';passwordDialog.classList.add('open');currentPasswordInput.focus()};
-cancelPasswordButton.onclick=()=>passwordDialog.classList.remove('open');
+function openPasswordDialog(forced=false){
+  passwordActionStatus.textContent=forced?'你目前使用臨時密碼，請先設定新密碼才能繼續。':'';currentPasswordInput.value='';newOwnPasswordInput.value='';confirmOwnPasswordInput.value='';passwordDialogTitle.textContent=forced?'設定正式密碼':'修改自己的密碼';cancelPasswordButton.style.display=forced?'none':'';passwordDialog.classList.add('open');currentPasswordInput.focus();
+}
+changePasswordButton.onclick=()=>openPasswordDialog(false);
+cancelPasswordButton.onclick=()=>{if(!currentUser().mustChangePassword)passwordDialog.classList.remove('open')};
 savePasswordButton.onclick=async()=>{
   const currentPassword=currentPasswordInput.value,newPassword=newOwnPasswordInput.value,confirmPassword=confirmOwnPasswordInput.value;
   if(newPassword.length<8){passwordActionStatus.textContent='新密碼至少 8 碼';return}
@@ -1235,6 +1353,7 @@ savePasswordButton.onclick=async()=>{
     const challenge=await jsonpRequest({action:'challenge',username:currentUser().username});
     const currentHash=await sha256(currentPassword+challenge.salt),newSalt=crypto.randomUUID().replaceAll('-',''),newHash=await sha256(newPassword+newSalt);
     await submitOperation('changePassword',{currentHash,newSalt,newHash});
+    if(auth.user)auth.user.mustChangePassword=false;persistAuth();
     passwordActionStatus.textContent='修改成功，請用新密碼重新登入';
     setTimeout(()=>{passwordDialog.classList.remove('open');clearAuth(true)},900);
   }catch(e){passwordActionStatus.textContent='錯誤：'+e.message}
@@ -1277,6 +1396,7 @@ window.addEventListener('online',()=>{
   updateSyncUI(syncMeta.pending>0?'pending':'syncing',syncMeta.pending>0?`網路已恢復，準備同步 ${syncMeta.pending} 筆變更。`:'網路已恢復，正在檢查雲端資料。');
   if(syncMeta.pending>0) saveCloudState(); else loadCloudState(false).catch(()=>{});
 });
+window.addEventListener('beforeunload',event=>{if((syncMeta.pending||0)>0){event.preventDefault();event.returnValue='尚有資料未完成同步';return event.returnValue}});
 
 exportData.onclick=()=>{
   const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'});
