@@ -238,13 +238,15 @@ function saveStateForUser_(user,incoming){
       merged.settingsUpdatedAt=current.settingsUpdatedAt;
     }
     writeState_(merged);writeAuditChanges_(user,current,merged);
-    return {ok:true,updatedAt:new Date().toISOString()};
+    const skipped=countInvalidIds_(incoming);
+    if(skipped) writeAudit_(user,'略過資料','security',`有 ${skipped} 筆資料的編號格式不符，已拒絕寫入`);
+    return {ok:true,updatedAt:new Date().toISOString(),skipped};
   }finally{lock.releaseLock();}
 }
 
 function mergeEmployeeDaily_(current,incoming,user){
   const existing=new Set((current.daily||[]).map(x=>String(x.id||'')));
-  const added=(incoming.daily||[]).filter(x=>x&&x.id&&!existing.has(String(x.id))).map(x=>stampRow_(x,user));
+  const added=(incoming.daily||[]).filter(x=>x&&validId_(x.id)&&!existing.has(String(x.id))).map(x=>stampRow_(x,user));
   const result=JSON.parse(JSON.stringify(current));result.daily=(current.daily||[]).concat(added);return result;
 }
 
@@ -280,10 +282,10 @@ function writeState_(state){
 function mergeState_(current,incoming,user){
   current=current||{};incoming=incoming||{};const result={},deleted={daily:[],fixed:[],distributions:[],adjustments:[]};
   Object.keys(deleted).forEach(key=>{
-    deleted[key]=Array.from(new Set([].concat((current.deleted||{})[key]||[],(incoming.deleted||{})[key]||[]).map(String)));
+    deleted[key]=Array.from(new Set([].concat((current.deleted||{})[key]||[],((incoming.deleted||{})[key]||[]).filter(validId_)).map(String)));
     const removed=new Set(deleted[key]),byId={};(current[key]||[]).forEach(r=>{if(r&&r.id)byId[String(r.id)]=r;});
     // 目前介面只有新增與刪除，既有 UUID 視為不可變，避免舊裝置覆蓋較新的同筆資料。
-    (incoming[key]||[]).forEach(r=>{const id=String(r&&r.id||'');if(id&&!removed.has(id)&&!byId[id])byId[id]=stampRow_(r,user);});
+    (incoming[key]||[]).forEach(r=>{const id=String(r&&r.id||'');if(validId_(id)&&!removed.has(id)&&!byId[id])byId[id]=stampRow_(r,user);});
     result[key]=Object.keys(byId).filter(id=>!removed.has(id)).map(id=>byId[id]);
   });
   // 同名、同週期且仍有效的固定支出只保留第一筆，防止兩台裝置同時重複建立。
@@ -336,6 +338,9 @@ function sha256_(text){return Utilities.computeDigest(Utilities.DigestAlgorithm.
 function constantTimeEqual_(a,b){if(a.length!==b.length)return false;let d=0;for(let i=0;i<a.length;i++)d|=a.charCodeAt(i)^b.charCodeAt(i);return d===0;}
 function safeCallback_(n){return /^[A-Za-z_$][0-9A-Za-z_$]*$/.test(n)?n:'callback';}
 function dateText_(v){if(!v)return'';if(Object.prototype.toString.call(v)==='[object Date]'&&!isNaN(v))return Utilities.formatDate(v,Session.getScriptTimeZone(),'yyyy-MM-dd');return String(v).slice(0,10);}
+// 資料編號只接受英數字、底線和連字號（UUID 或時間戳記），擋掉夾帶程式碼的特製編號。
+function validId_(v){return /^[A-Za-z0-9_-]{1,64}$/.test(String(v||''));}
+function countInvalidIds_(incoming){incoming=incoming||{};let n=0;['daily','fixed','distributions','adjustments'].forEach(k=>{(incoming[k]||[]).forEach(r=>{if(r&&r.id!==undefined&&r.id!==''&&!validId_(r.id))n++;});((incoming.deleted||{})[k]||[]).forEach(id=>{if(!validId_(id))n++;});});return n;}
 function num_(v){const n=Number(v);return isFinite(n)?n:0;}
 function hasOwn_(obj,key){return Object.prototype.hasOwnProperty.call(obj||{},key);}
 function hasSettingValue_(obj,key){return hasOwn_(obj,key)&&obj[key]!==''&&obj[key]!==null&&obj[key]!==undefined;}

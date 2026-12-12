@@ -592,8 +592,8 @@ function renderUsers(users){
   const roleOptions=role=>Object.entries(ROLE_LABELS).map(([value,label])=>`<option value="${value}" ${value===role?'selected':''}>${label}</option>`).join('');
   usersTable.innerHTML=`<tr><th>帳號</th><th>名稱</th><th>角色</th><th>狀態</th><th>操作</th></tr>`+(users.length?users.map(u=>{
     const isCurrent=u.username===currentUser().username;
-    const roleControl=isCurrent?`${esc(roleLabel(u.role))}<br><small>目前登入帳號不可改</small>`:`<div class="user-role-editor"><select id="role-${esc(u.username)}">${roleOptions(u.role)}</select><button class="btn secondary" onclick="changeUserRole('${esc(u.username)}')">儲存角色</button></div>`;
-    const statusControl=isCurrent?'目前帳號':`<button class="btn secondary" onclick="toggleUserAccount('${esc(u.username)}',${!u.enabled})">${u.enabled?'停用':'啟用'}</button> <button class="btn secondary" onclick="openResetPassword('${esc(u.username)}')">重設密碼</button>`;
+    const roleControl=isCurrent?`${esc(roleLabel(u.role))}<br><small>目前登入帳號不可改</small>`:`<div class="user-role-editor"><select id="role-${esc(u.username)}">${roleOptions(u.role)}</select><button class="btn secondary" onclick="changeUserRole(${jsArg(u.username)})">儲存角色</button></div>`;
+    const statusControl=isCurrent?'目前帳號':`<button class="btn secondary" onclick="toggleUserAccount(${jsArg(u.username)},${!u.enabled})">${u.enabled?'停用':'啟用'}</button> <button class="btn secondary" onclick="openResetPassword(${jsArg(u.username)})">重設密碼</button>`;
     return `<tr><td>${esc(u.username)}</td><td>${esc(u.displayName)}</td><td>${roleControl}</td><td>${u.enabled?'啟用':'停用'}${u.mustChangePassword?'<br><span class="role-note">待修改密碼</span>':''}</td><td>${statusControl}</td></tr>`;
   }).join(''):`<tr><td colspan="5" class="notice">尚無使用者</td></tr>`);
 }
@@ -917,7 +917,7 @@ function renderDistributions(){
   const filtered=[...state.distributions].filter(x=>(!recipient||x.recipient===recipient)&&(!query||[x.date,x.recipient,x.note,distributionTypeText(x.type)].some(v=>String(v||'').toLowerCase().includes(query)))).sort((a,b)=>b.date.localeCompare(a.date));
   const result=pageRows(filtered,'distributions'), rows=result.items;
   el('distributionTable').innerHTML=`<tr><th>日期</th><th>類型</th><th>收款人／說明</th><th>金額</th><th>建立者</th><th>備註</th><th></th></tr>`+
-    (rows.length?rows.map(x=>`<tr><td>${x.date}</td><td>${distributionTypeText(x.type)}</td><td>${esc(x.recipient)}</td><td>${money(x.amount)}</td><td>${esc(x.createdBy||'—')}</td><td>${esc(x.note)}</td><td>${canManageData()?`<button class="btn danger" onclick="delDistribution('${x.id}')">刪除</button>`:''}</td></tr>`).join(''):`<tr><td colspan="7" class="notice">沒有符合條件的分潤紀錄</td></tr>`);
+    (rows.length?rows.map(x=>`<tr><td>${x.date}</td><td>${distributionTypeText(x.type)}</td><td>${esc(x.recipient)}</td><td>${money(x.amount)}</td><td>${esc(x.createdBy||'—')}</td><td>${esc(x.note)}</td><td>${canManageData()?`<button class="btn danger" onclick="delDistribution(${jsArg(x.id)})">刪除</button>`:''}</td></tr>`).join(''):`<tr><td colspan="7" class="notice">沒有符合條件的分潤紀錄</td></tr>`);
   el('distributionListSummary').textContent=`目前篩選合計：${money(filtered.reduce((sum,x)=>sum+(+x.amount||0),0))}`;
   renderPager('distributionPager','distributions',result);
 }
@@ -952,7 +952,7 @@ function renderBank(){
   const filteredAdjustments=[...state.adjustments].filter(x=>!aq||[x.date,x.category,x.note,x.amount].some(v=>String(v||'').toLowerCase().includes(aq))).sort((a,b)=>b.date.localeCompare(a.date));
   const adjustmentResult=pageRows(filteredAdjustments,'adjustments'), rows=adjustmentResult.items;
   el('adjustmentTable').innerHTML=`<tr><th>日期</th><th>項目</th><th>金額</th><th>建立者</th><th>備註</th><th></th></tr>`+
-    (rows.length?rows.map(x=>`<tr><td>${x.date}</td><td>${esc(x.category)}</td><td class="${(+x.amount||0)>=0?'positive':'negative'}">${money(x.amount)}</td><td>${esc(x.createdBy||'—')}</td><td>${esc(x.note)}</td><td>${canManageData()?`<button class="btn danger" onclick="delAdjustment('${x.id}')">刪除</button>`:''}</td></tr>`).join(''):`<tr><td colspan="6" class="notice">沒有符合條件的銀行調整</td></tr>`);
+    (rows.length?rows.map(x=>`<tr><td>${x.date}</td><td>${esc(x.category)}</td><td class="${(+x.amount||0)>=0?'positive':'negative'}">${money(x.amount)}</td><td>${esc(x.createdBy||'—')}</td><td>${esc(x.note)}</td><td>${canManageData()?`<button class="btn danger" onclick="delAdjustment(${jsArg(x.id)})">刪除</button>`:''}</td></tr>`).join(''):`<tr><td colspan="6" class="notice">沒有符合條件的銀行調整</td></tr>`);
   renderPager('adjustmentPager','adjustments',adjustmentResult);
   const r=bankReconciliation();
   el('bankReconciliationTable').innerHTML=`
@@ -989,7 +989,7 @@ function renderDaily(){
   const filtered=[...state.daily].filter(x=>(!category||x.category===category)&&(!query||[x.date,x.category,x.note,x.income,x.expense].some(v=>String(v||'').toLowerCase().includes(query)))).sort((a,b)=>b.date.localeCompare(a.date));
   const result=pageRows(filtered,'daily'), rows=result.items;
   el('dailyTable').innerHTML=`<tr><th>日期</th><th>收入</th><th>支出</th><th>項目</th><th>建立者</th><th>備註</th><th></th></tr>`+
-    (rows.length?rows.map(x=>`<tr><td>${x.date}</td><td>${money(x.income)}</td><td>${money(x.expense)}</td><td>${esc(x.category)}</td><td>${esc(x.createdBy||'—')}</td><td>${esc(x.note)}</td><td>${canDeleteDaily()?`<button class="btn danger" onclick="delDaily('${x.id}')">刪除</button>`:''}</td></tr>`).join(''):`<tr><td colspan="7" class="notice">目前尚無每日記帳紀錄</td></tr>`);
+    (rows.length?rows.map(x=>`<tr><td>${x.date}</td><td>${money(x.income)}</td><td>${money(x.expense)}</td><td>${esc(x.category)}</td><td>${esc(x.createdBy||'—')}</td><td>${esc(x.note)}</td><td>${canDeleteDaily()?`<button class="btn danger" onclick="delDaily(${jsArg(x.id)})">刪除</button>`:''}</td></tr>`).join(''):`<tr><td colspan="7" class="notice">目前尚無每日記帳紀錄</td></tr>`);
   el('dailyListSummary').textContent=`篩選結果：${filtered.length} 筆｜收入 ${money(filtered.reduce((s,x)=>s+(+x.income||0),0))}｜支出 ${money(filtered.reduce((s,x)=>s+(+x.expense||0),0))}`;
   renderPager('dailyPager','daily',result);
 }
@@ -997,7 +997,7 @@ function renderFixed(){
   const box=el('fixedCards');
   if(!box) return;
   const rows=[...state.fixed].sort((a,b)=>(a.name||'').localeCompare(b.name||'','zh-Hant'));
-  box.innerHTML=rows.length?rows.map(x=>`<div class="fixed-item"><div class="fixed-item-head"><div><div class="fixed-item-title">${esc(x.name)}</div><div class="value" style="font-size:22px;margin-top:6px">${money(x.amount)}</div></div>${canManageData()?`<button class="btn danger" onclick="delFixed('${x.id}')">刪除</button>`:''}</div><div class="fixed-item-meta">週期：${cycleText(x.cycle)}<br>開始：${x.start}｜結束：${x.end||'持續有效'}<br>入帳日：每期 ${x.day||1} 日<br>建立者：${esc(x.createdBy||'—')}${x.note?`<br>備註：${esc(x.note)}`:''}</div></div>`).join(''):`<div class="notice">目前尚未建立固定支出規則。</div>`;
+  box.innerHTML=rows.length?rows.map(x=>`<div class="fixed-item"><div class="fixed-item-head"><div><div class="fixed-item-title">${esc(x.name)}</div><div class="value" style="font-size:22px;margin-top:6px">${money(x.amount)}</div></div>${canManageData()?`<button class="btn danger" onclick="delFixed(${jsArg(x.id)})">刪除</button>`:''}</div><div class="fixed-item-meta">週期：${cycleText(x.cycle)}<br>開始：${x.start}｜結束：${x.end||'持續有效'}<br>入帳日：每期 ${x.day||1} 日<br>建立者：${esc(x.createdBy||'—')}${x.note?`<br>備註：${esc(x.note)}`:''}</div></div>`).join(''):`<div class="notice">目前尚未建立固定支出規則。</div>`;
 }
 function cycleText(c){return c==='monthly'?'每月':c==='quarterly'?'每季':'每年'}
 let reportCache={monthly:[],quarterly:[],yearly:[]};
@@ -1025,7 +1025,7 @@ function fillPeriodSelect(type,periods){
 }
 function renderCategoryPanel(type){
   const key=el(`${type}CategoryPeriod`)?.value;if(!key)return;const rows=categoryRows(type,key),table=el(`${type}CategoryTable`),range=periodRange(type,key);
-  table.innerHTML=`<tr><th>支出分類</th><th>金額</th><th>占比</th><th>較上期</th></tr>`+(rows.length?rows.map(x=>`<tr><td><button onclick="showCategoryDetails('${type}','${esc(key)}','${esc(x.category)}')">${esc(x.category)}</button></td><td>${money(x.amount)}</td><td>${x.share.toFixed(1)}%</td><td class="${x.change<0?'positive':x.change>0?'negative':''}">${x.change>=0?'+':''}${money(x.change)}${x.changeRate===null?'（上期為 0）':`（${x.changeRate>=0?'+':''}${x.changeRate.toFixed(1)}%）`}</td></tr>`).join(''):`<tr><td colspan="4" class="notice">此期間沒有分類支出</td></tr>`);
+  table.innerHTML=`<tr><th>支出分類</th><th>金額</th><th>占比</th><th>較上期</th></tr>`+(rows.length?rows.map(x=>`<tr><td><button onclick="showCategoryDetails(${jsArg(type)},${jsArg(key)},${jsArg(x.category)})">${esc(x.category)}</button></td><td>${money(x.amount)}</td><td>${x.share.toFixed(1)}%</td><td class="${x.change<0?'positive':x.change>0?'negative':''}">${x.change>=0?'+':''}${money(x.change)}${x.changeRate===null?'（上期為 0）':`（${x.changeRate>=0?'+':''}${x.changeRate.toFixed(1)}%）`}</td></tr>`).join(''):`<tr><td colspan="4" class="notice">此期間沒有分類支出</td></tr>`);
   el(`${type}ReportMeta`).textContent=`統計期間：${range.start}～${range.end}｜最後更新：${new Intl.DateTimeFormat('zh-TW',{dateStyle:'short',timeStyle:'medium'}).format(new Date())}`;
   if(categorySelection[type])showCategoryDetails(type,key,categorySelection[type]);else el(`${type}CategoryDetails`).innerHTML='<tr><td class="notice">點選左側分類查看原始記帳明細</td></tr>';
 }
@@ -1165,6 +1165,8 @@ window.printReport=type=>{
   win.document.close();win.focus();setTimeout(()=>win.print(),250);
 };
 
+// 放進 onclick 等屬性的參數一律先轉成 JSON 字串再跳脫，引號無法提早結束字串。
+function jsArg(v){return esc(JSON.stringify(String(v??'')))}
 function esc(s=''){return String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]))}
 function renderStoreSettings(){
   const s=state.storeSettings||{};
